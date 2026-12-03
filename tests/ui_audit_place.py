@@ -134,7 +134,45 @@ def placement_problems(ctx: AppCtx, tool: dict[str, Any], frames: dict[str, Fram
             if ys.min() < -0.5 or xs.min() < -0.5 or ys.max() > height - 0.5 or xs.max() > width - 0.5:
                 problems.append("%s: points outside the %dx%d fixture" % (name, height, width))
         if out["type"] == "shapes" and len(layer.data):
-            every = np.concatenate([np.asarray(s)[:, -2:] for s in layer.data])
-            if every.min() < -0.5 or every[:, 0].max() > height - 0.5 or every[:, 1].max() > width - 0.5:
-                problems.append("%s: outline vertices outside the %dx%d fixture" % (name, height, width))
+            problems += outline_problems(name, [np.asarray(s)[:, -2:] for s in layer.data], height, width)
+    return problems
+
+
+# An outline may reach past the image edge: the outline of an object cut by the border (StarDist2D's star-shaped polygons, NucleiSky's
+# relocalised outlines) has vertices beyond the last pixel. A wrong scale or offset moves outlines much further, or off the image.
+OUTLINE_MARGIN = 0.10  # how far past the edge a vertex may lie, as a fraction of the image's height or width
+
+
+def outline_problems(name: str, outlines: list[Any], height: int, width: int) -> list[str]:
+    """Every outline overlaps the image, and no vertex lies further than OUTLINE_MARGIN of the image size past its edge."""
+    problems = []
+    low_y, high_y, low_x, high_x = -0.5, height - 0.5, -0.5, width - 0.5
+    margin_y, margin_x = OUTLINE_MARGIN * height, OUTLINE_MARGIN * width
+    off_image = [
+        i for i, o in enumerate(outlines)
+        if o[:, 0].max() < low_y or o[:, 0].min() > high_y or o[:, 1].max() < low_x or o[:, 1].min() > high_x
+    ]  # fmt: skip
+    if off_image:
+        problems.append(
+            "%s: %d of %d outlines lie entirely off the %dx%d fixture"
+            % (name, len(off_image), len(outlines), height, width)
+        )
+    every = np.concatenate(outlines)
+    if (
+        every[:, 0].min() < low_y - margin_y or every[:, 0].max() > high_y + margin_y
+        or every[:, 1].min() < low_x - margin_x or every[:, 1].max() > high_x + margin_x
+    ):  # fmt: skip
+        problems.append(
+            "%s: outline vertices more than %d%% of the %dx%d fixture past its edge (y %.1f..%.1f, x %.1f..%.1f)"
+            % (
+                name,
+                round(100 * OUTLINE_MARGIN),
+                height,
+                width,
+                every[:, 0].min(),
+                every[:, 0].max(),
+                every[:, 1].min(),
+                every[:, 1].max(),
+            )
+        )
     return problems
