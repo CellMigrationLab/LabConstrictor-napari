@@ -59,6 +59,15 @@ class Frame(NamedTuple):
     how: str  # "layer" | "file"
 
 
+def whole_number_labels(data: np.ndarray) -> bool:
+    """Whether a labels fixture holds only whole numbers, so that a napari Labels layer (integers) shows it unchanged. A case that sends
+    fractions or NaN on purpose (an app's own "bad mask" refusal, NucleiSky's query_mask_fractions.tif) must reach the tool as a file.
+    """
+    if np.issubdtype(data.dtype, np.integer) or data.dtype == bool:
+        return True
+    return bool(np.all(np.isfinite(data)) and np.all(data == np.round(data)))
+
+
 def open_fixture_layer(ctx: AppCtx, name: str, path: Path, kind: str) -> Any | None:
     """Open a 2D TIFF fixture as an image/labels layer with the scale of the file's own tags; None for anything else (stack, other format)."""
     if path.suffix.lower() not in TIFF_SUFFIXES:
@@ -68,6 +77,8 @@ def open_fixture_layer(ctx: AppCtx, name: str, path: Path, kind: str) -> Any | N
             return None
     viewer = ctx.host.viewer
     data, scale = tifffile.imread(path), fixture_scale(path)
+    if kind == "labels" and not whole_number_labels(data):
+        return None  # a napari Labels layer would round it (the int32 cast): the "or file" row sends the file as it is
     layer_name = path.stem if kind == "image" else path.stem + "_labels"
     if layer_name in viewer.layers:
         return viewer.layers[layer_name]

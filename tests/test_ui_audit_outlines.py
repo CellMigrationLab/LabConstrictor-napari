@@ -6,7 +6,7 @@ import sys
 
 import _paths  # noqa: F401  (must come first)
 import numpy as np
-from ui_audit_place import OUTLINE_MARGIN, outline_problems
+from ui_audit_place import OUTLINE_MARGIN, outline_problems, whole_number_labels
 
 HEIGHT, WIDTH = 384, 384
 failures: list[str] = []
@@ -37,6 +37,18 @@ expect("outlines off the image", outline_problems("o", shifted, HEIGHT, WIDTH), 
 edge = OUTLINE_MARGIN * WIDTH
 far = [*inside, square(200, WIDTH - 0.5 + edge + 5, 4)]  # overlaps nothing and lies beyond the margin
 expect("an outline beyond the margin", outline_problems("o", far, HEIGHT, WIDTH), True)
+
+# a labels fixture with fractions or NaN goes through the "or file" row, not a napari Labels layer (which would round it)
+for name, data, whole in [
+    ("uint16 labels", np.array([[0, 1], [2, 3]], np.uint16), True),
+    ("float labels with whole values", np.array([[0.0, 1.0], [2.0, 3.0]]), True),
+    ("float labels with fractions", np.array([[0.0, 1.5], [2.0, 3.0]]), False),
+    ("float labels with NaN", np.array([[0.0, np.nan], [2.0, 3.0]]), False),
+]:
+    ok = whole_number_labels(data) == whole
+    print("%s %s" % ("ok  " if ok else "FAIL", name))
+    if not ok:
+        failures.append(name)
 
 print("FAILURES:", failures or "none")
 sys.exit(1 if failures else 0)
