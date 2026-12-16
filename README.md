@@ -2,7 +2,7 @@
 
 Run the analysis tools of your LabConstrictor apps from inside [napari](https://napari.org). Open the **LabConstrictor tools** panel, pick an app and a tool, choose an image layer and press **Run**. The results come back as napari layers and tables. The analysis runs in the app's own Python environment, so you do not install the app's packages into napari.
 
-![napari with the LabConstrictor tools panel: nuclei segmented by the StarDist2D app, shown as labels, outlines and a table](docs/img/napari-stardist.png)
+![napari with the LabConstrictor tools panel: nuclei segmented by the StarDist2D app, shown as labels, outlines and a table](https://raw.githubusercontent.com/CellMigrationLab/LabConstrictor-napari/main/docs/img/napari-stardist.png)
 
 *The StarDist2D app's "Segment nuclei" tool, run from napari on an open image layer.*
 
@@ -27,12 +27,12 @@ Any LabConstrictor app that declares napari as one of its hosts appears in the p
 ## More
 
 - **Install, first use and problems:** the [napari guide](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari/).
-- **How it works, and working on the code:** the [napari plugin reference](docs/REFERENCE.md).
+- **How it works, and working on the code:** the [napari plugin reference](https://github.com/CellMigrationLab/LabConstrictor-napari/blob/main/docs/REFERENCE.md).
 - **Bugs and questions:** the [issue tracker](https://github.com/CellMigrationLab/LabConstrictor-napari/issues).
 - The same apps also run in [Fiji](https://github.com/CellMigrationLab/LabConstrictor-Fiji) and [QuPath](https://github.com/CellMigrationLab/LabConstrictor-QuPath). To make your own app, start at the [LabConstrictor website](https://cellmigrationlab.github.io/LabConstrictor-Site/).
 
 ## For developers
 
-The repository is `LabConstrictor-napari`; the Python package is `napari-labconstrictor`. Running the tests, linting and releasing are in the [reference](docs/REFERENCE.md#working-on-the-code).
+The repository is `LabConstrictor-napari`; the Python package is `napari-labconstrictor`. Running the tests, linting and releasing are in the [reference](https://github.com/CellMigrationLab/LabConstrictor-napari/blob/main/docs/REFERENCE.md#working-on-the-code).
 
-License: [MIT](LICENSE).
+License: [MIT](https://github.com/CellMigrationLab/LabConstrictor-napari/blob/main/LICENSE).

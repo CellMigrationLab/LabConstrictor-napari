@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]   # 77: `license` as an SPDX expression
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,19 @@ name = "napari-labconstrictor"
 version = "0.1.0a5"   # the next release's version with .dev0 between releases; at release: the tag's version (scripts/check_version.py, version.yml)
 description = "Run installed LabConstrictor apps from napari (one generic widget, forms generated from each tool's schema)"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["napari", "plugin", "labconstrictor", "microscopy", "image analysis"]
+# "Framework :: napari" is what lists the plugin in napari's plugin manager and on the napari hub (with the napari.manifest entry point).
+classifiers = [
+    "Framework :: napari",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
 requires-python = ">=3.11"   # napari 0.8+ needs 3.11+; this is the tested baseline (CI: 3.11). Python 3.10 means napari < 0.8: not tested here
 # labconstrictor-tools >=0.3.0a1 (tag v0.3.0-alpha.1): the run-record helpers (runs.build_record / record_json / done_status) came in
 # v0.2.0-rc.2, which still reports 0.2.0rc1 like rc.1, so no specifier could name them; 0.3.0a1 is the first version string that does.
@@ -27,6 +39,9 @@ test-pyside6 = ["napari[pyside6]", "PySide6<6.12; sys_platform == 'linux'", "pan
 
 [project.urls]
 Repository = "https://github.com/CellMigrationLab/LabConstrictor-napari"
+"User guide" = "https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari/"
+Issues = "https://github.com/CellMigrationLab/LabConstrictor-napari/issues"
+Changelog = "https://github.com/CellMigrationLab/LabConstrictor-napari/releases"
 
 [project.entry-points."napari.manifest"]
 napari-labconstrictor = "napari_labconstrictor:napari.yaml"
