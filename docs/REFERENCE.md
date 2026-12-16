@@ -162,6 +162,25 @@ CI runs every test script with PySide6 and PyQt6 on Linux (under a virtual displ
 
 The package version names the release, so `pip show napari-labconstrictor` tells which one is installed. Between releases, `version` in `pyproject.toml` is the next release's version with `.dev0` (for example `0.2.0b1.dev0`). To release, set it to the tag's version (`v0.2.0-beta.1` is `0.2.0b1`), merge, then tag. `python scripts/check_version.py <tag>` compares the two; the `version` workflow runs it on every pushed tag. After a release, update the versions in the [napari guide](user-guide.md).
 
+When the release is published, the workflow `publish-pypi` (`.github/workflows/publish-pypi.yml`) uploads it to [PyPI](https://pypi.org/project/napari-labconstrictor/), where napari's plugin manager and the napari hub find plugins (the classifier `Framework :: napari` in `pyproject.toml`). Before uploading it:
+
+- waits for a passing `ci` run of the tagged commit (push to `main`, nightly or manual);
+- builds the sdist and the wheel from the tag and runs `twine check`;
+- installs each file in a clean environment and checks the version and the `napari.manifest` entry point, then validates the manifest with `npe2 validate`, as the napari hub does;
+- checks that pip can install the plugin's dependencies from PyPI. The `labconstrictor-tools` version it needs has to be published there first ([Tools: Releases and tags](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/tools-operations/#releases-and-tags)).
+
+It uploads exactly the files it checked, with PyPI's trusted publishing (a short-lived token, nothing stored in the repository), from the GitHub environment `pypi`. A version already on PyPI is not uploaded again, so it is safe to re-run; PyPI never accepts the same version twice, so a broken upload is fixed with the next version. From Actions, it can be run for an existing release with the target `check` (build and check only), `testpypi` or `pypi`.
+
+Every release is uploaded, alphas included: PyPI reads a pre-release from the version number. pip installs one by name only while no final version exists, and napari's plugin manager and the napari hub list final versions only, so the plugin appears there from `v0.1.0`.
+
+One-time setup, with the maintainer's own PyPI account:
+
+1. On pypi.org, open **Your account > Publishing** and add a pending publisher for GitHub: PyPI project name `napari-labconstrictor`, owner `CellMigrationLab`, repository `LabConstrictor-napari`, workflow name `publish-pypi.yml`, environment name `pypi`. The first upload creates the project.
+2. For test uploads, do the same on test.pypi.org with environment name `testpypi`.
+3. In the repository's **Settings > Environments**, create `pypi` and `testpypi`. A required reviewer on `pypi` makes each upload wait for a maintainer's approval.
+
+Renaming the workflow file or an environment needs the same change in the publisher on PyPI.
+
 Related projects: [Tools](https://github.com/CellMigrationLab/LabConstrictor-Tools) · [Fiji](https://github.com/CellMigrationLab/LabConstrictor-Fiji) · [QuPath](https://github.com/CellMigrationLab/LabConstrictor-QuPath) · [Playground](https://github.com/CellMigrationLab/LabConstrictor-Playground).
 
 License: MIT.

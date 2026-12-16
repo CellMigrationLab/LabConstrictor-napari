@@ -1,0 +1,222 @@
+# Publish napari-labconstrictor to PyPI when a release is published (docs/REFERENCE.md, "Releasing"). napari's plugin manager and the
+# napari hub list plugins from PyPI (the "Framework :: napari" classifier), and the plugin manager offers an update when a newer version
+# is there.
+#
+# 1. build (no upload rights): checks the tag name and the release, waits for a passing `ci` run of the tagged commit, builds the sdist and
+#    the wheel from the tag, runs `twine check`, installs each file in a clean venv and checks the version it reports, validates the napari
+#    manifest with npe2, checks that pip can install the plugin's dependencies from the index (labconstrictor-tools has to be there first),
+#    and looks whether that version is already on the index.
+# 2. pypi / testpypi: uploads exactly the files built and checked in step 1, with PyPI's trusted publishing (a short-lived OIDC token, no
+#    stored secret). Only these jobs get `id-token: write`, and each runs in its GitHub environment, which the PyPI project names.
+#
+# PyPI marks a version as a pre-release from its number alone: 0.1.0a5 (tag v0.1.0-alpha.5) is one, 0.1.0 is not. So every release is
+# published. pip installs a pre-release by name only while no final version exists; napari's plugin manager and the napari hub show final
+# versions only, so the plugin appears there from its first final release (v0.1.0).
+#
+# Safe to re-run: a version already on the index is reported and not uploaded again (PyPI never accepts the same file twice). Nothing is
+# uploaded on a pull request, and a manual run uploads only when asked to. Workflow file name and environment names are part of the trusted
+# publisher on PyPI: renaming either needs the same change there.
+name: publish-pypi
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release, for example v0.1.0-alpha.5"
+        required: true
+      target:
+        description: "check: build and check only. testpypi: upload to test.pypi.org. pypi: upload to pypi.org"
+        type: choice
+        options: [check, testpypi, pypi]
+        default: check
+
+permissions: {}
+
+concurrency:
+  group: publish-pypi-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false   # never stop a run half-way through an upload
+
+env:
+  PACKAGE: napari-labconstrictor
+  DIST_NAME: napari_labconstrictor   # the file-name form of the package name
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # includes waiting for CI of the tagged commit
+    permissions:
+      contents: read   # check out the tag, read the release
+      actions: read    # find the CI runs of the tagged commit
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      target: ${{ steps.version.outputs.target }}
+      on_index: ${{ steps.index.outputs.on_index }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TARGET: ${{ github.event_name == 'release' && 'pypi' || inputs.target }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the tag name
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'; then
+            echo "::error::'$TAG' is not a release tag like v0.1.0 or v0.1.0-alpha.5 (docs/REFERENCE.md, Releasing)"; exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check the tag, the release and the package version
+        id: version
+        run: |
+          version=$(python -c 'import sys; sys.path.insert(0, "scripts"); import check_version; print(check_version.tag_version(sys.argv[1]))' "$TAG")
+          python scripts/check_version.py "$TAG"   # pyproject.toml must name the tag's version
+          if ! draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            echo "::error::there is no GitHub release for $TAG: create the release first"; exit 1
+          fi
+          if [ "$draft" = "true" ]; then echo "::error::the release $TAG is a draft: publish it first"; exit 1; fi
+          echo "tag $TAG -> version $version, target $TARGET"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+      - name: Wait for a passing CI run of the tagged commit
+        # Push to main, nightly or manual; a pull request run tests the branch, not this commit.
+        run: |
+          sha=$(git rev-parse HEAD)
+          deadline=$((SECONDS + 75 * 60))
+          while :; do
+            runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100" \
+              --jq '[.workflow_runs[] | select(.event != "pull_request") | {status, conclusion, event, url: .html_url}]')
+            if jq -e 'any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then
+              echo "CI passed on $sha: $(jq -r 'map(select(.conclusion == "success"))[0].url' <<<"$runs")"; break
+            fi
+            if jq -e 'any(.[]; .status != "completed")' <<<"$runs" >/dev/null && [ "$SECONDS" -lt "$deadline" ]; then
+              echo "CI of $sha is still running; checking again in a minute"; sleep 60; continue
+            fi
+            echo "CI runs of $sha (push, nightly or manual): $(jq -c . <<<"$runs")"
+            echo "::error::no passing ci run of $TAG ($sha). Run ci on main from Actions (or wait for the nightly run), then re-run this workflow; nothing was published"
+            exit 1
+          done
+      - name: Build the sdist and the wheel from the tag
+        run: |
+          python -m pip install --no-cache-dir build==1.6.1 twine==7.0.0
+          python -m build --outdir dist .
+          ls -l dist
+      - name: Check the files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          expected="$DIST_NAME-$VERSION-py3-none-any.whl $DIST_NAME-$VERSION.tar.gz"
+          found=$(cd dist && ls | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+          if [ "$found" != "$expected" ]; then echo "::error::dist/ holds '$found', expected '$expected'"; exit 1; fi
+          python -m twine check --strict dist/*
+          for file in dist/*; do
+            # --no-deps: this checks the file; the next step checks the dependencies
+            venv="$RUNNER_TEMP/venv-$(basename "$file")"
+            python -m venv "$venv"
+            "$venv/bin/python" -m pip install --no-cache-dir --quiet --no-deps "$file"
+            "$venv/bin/python" -I - "$VERSION" <<'EOF'
+          import importlib.metadata as m, sys
+          version = m.version("napari-labconstrictor")
+          assert version == sys.argv[1], "the file reports %s, the tag means %s" % (version, sys.argv[1])
+          points = [p for p in m.entry_points(group="napari.manifest") if p.name == "napari-labconstrictor"]
+          assert points, "no napari.manifest entry point: napari would not find the plugin"
+          print("version %s, napari manifest %s" % (version, points[0].value))
+          EOF
+            echo "$(basename "$file"): installs and reports $VERSION"
+          done
+          # npe2 reads the manifest of the installed wheel (without importing the plugin), as napari and the napari hub do
+          venv="$RUNNER_TEMP/venv-$DIST_NAME-$VERSION-py3-none-any.whl"
+          "$venv/bin/python" -m pip install --no-cache-dir --quiet npe2==0.10.2
+          "$venv/bin/npe2" validate "$PACKAGE"
+      - name: Can pip install its dependencies from the index?
+        run: |
+          case "$TARGET" in
+            testpypi) index=(--index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/) ;;
+            *) index=(--index-url https://pypi.org/simple/) ;;
+          esac
+          python -m venv "$RUNNER_TEMP/resolve"
+          "$RUNNER_TEMP/resolve/bin/python" -m pip install --quiet --upgrade pip
+          if "$RUNNER_TEMP/resolve/bin/python" -m pip install --dry-run --ignore-installed --quiet "${index[@]}" \
+               --report "$RUNNER_TEMP/resolve.json" dist/*.whl; then
+            jq -r '.install[] | select(.metadata.name == "labconstrictor-tools" or .metadata.name == "napari") | "pip would install \(.metadata.name) \(.metadata.version)"' "$RUNNER_TEMP/resolve.json"
+          elif [ "$TARGET" = "check" ]; then
+            echo "::warning::pip cannot install the plugin's dependencies from PyPI (labconstrictor-tools must be published there first); an upload would stop here"
+          else
+            echo "::error::pip cannot install the plugin's dependencies from $TARGET. Publish the labconstrictor-tools version it needs first (LabConstrictor-Tools, workflow publish-pypi), then re-run this workflow; nothing was published"
+            exit 1
+          fi
+      - name: Is this version already on the index?
+        id: index
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          case "$TARGET" in
+            testpypi) host=test.pypi.org ;;
+            *) host=pypi.org ;;
+          esac
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$host/pypi/$PACKAGE/$VERSION/json")
+          case "$code" in
+            200) echo "::notice::$PACKAGE $VERSION is already on $host; it is not uploaded again"; echo "on_index=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "$PACKAGE $VERSION is not on $host yet"; echo "on_index=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::$host answered $code for $PACKAGE $VERSION; try again later"; exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ON_INDEX: ${{ steps.index.outputs.on_index }}
+        run: |
+          {
+            echo "### $PACKAGE $VERSION ($TAG)"
+            echo "Built and checked: $(ls dist | tr '\n' ' ')"
+            case "$TARGET/$ON_INDEX" in
+              check/*) echo "Target \`check\`: nothing is uploaded." ;;
+              */true) echo "Already on $TARGET: nothing is uploaded." ;;
+              *) echo "Next: upload to $TARGET." ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  pypi:
+    needs: build
+    if: needs.build.outputs.target == 'pypi' && needs.build.outputs.on_index == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/napari-labconstrictor/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write   # trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  testpypi:
+    needs: build
+    if: needs.build.outputs.target == 'testpypi' && needs.build.outputs.on_index == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/napari-labconstrictor/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write   # trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
