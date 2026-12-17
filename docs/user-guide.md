@@ -11,6 +11,8 @@ Run the tools of your LabConstrictor apps from napari: one panel lists every ins
 
 ## Install
 
+The plugin is on [PyPI](https://pypi.org/project/napari-labconstrictor/) as `napari-labconstrictor`. The current version is 0.1.0a5 (release `v0.1.0-alpha.5`), which installs LabConstrictor-Tools 0.3.0a6, a package it needs, with it.
+
 1. **Open the Python environment you start napari from.** Open a terminal (on Windows, the Anaconda Prompt or Miniforge Prompt if you use conda). If you start napari after `conda activate <name>`, or after activating a virtual environment, activate that environment first:
 
    ```bash
@@ -24,23 +26,15 @@ Run the tools of your LabConstrictor apps from napari: one panel lists every ins
    conda activate napari-env
    ```
 
-   If you installed napari with its desktop installer, follow [napari](https://napari.org)'s instructions for adding packages to that installation instead.
+   If you installed napari with its desktop installer, use [Install from the plugin manager](#install-from-the-plugin-manager) below instead.
 
-2. **Install napari, the plugin and the package it needs.** In that environment, run the command for your system.
-
-   **Windows** (Anaconda Prompt, Command Prompt or PowerShell), on one line:
-
-   ```powershell
-   pip install "napari[pyqt6]" https://github.com/CellMigrationLab/LabConstrictor-Tools/archive/refs/tags/v0.3.0-alpha.5.zip https://github.com/CellMigrationLab/LabConstrictor-napari/archive/refs/tags/v0.1.0-alpha.5.zip
-   ```
-
-   **macOS and Linux** (Terminal):
+2. **Install napari and the plugin.** In that environment, run:
 
    ```bash
-   pip install "napari[pyqt6]" \
-     https://github.com/CellMigrationLab/LabConstrictor-Tools/archive/refs/tags/v0.3.0-alpha.5.zip \
-     https://github.com/CellMigrationLab/LabConstrictor-napari/archive/refs/tags/v0.1.0-alpha.5.zip
+   pip install "napari[pyqt6]" napari-labconstrictor
    ```
+
+   If napari is already installed there, `pip install napari-labconstrictor` is enough.
 
 3. **Restart napari.** Close every napari window, then start napari again from the same environment:
 
@@ -48,8 +42,25 @@ Run the tools of your LabConstrictor apps from napari: one panel lists every ins
    napari
    ```
 
-> [!NOTE]
-> **Why two addresses.** The plugin is not on PyPI yet, so it is installed from two release archives: the first is LabConstrictor-Tools, a package the plugin needs, the second is the plugin. You do not need `git`. To update, run the command from this guide again: it always names a plugin version and the LabConstrictor-Tools version that goes with it. Change both addresses together, never only the plugin's.
+### Install from the plugin manager
+
+If you installed napari with its desktop installer, or prefer not to use a terminal:
+
+1. In napari, choose **Plugins > Install/Uninstall Plugins...**.
+2. At the bottom of the window, in the field next to **Install**, type `napari-labconstrictor`. If the **Install** button has an arrow next to it, click the arrow and choose **PyPI** first.
+3. Click **Install**, wait until it says it is done, then close and restart napari.
+
+The plugin is not in the plugin manager's list yet: the list shows only final versions, and the plugin's first final version will be 0.1.0. Until then, type its name as above.
+
+### Update
+
+In the same environment, run:
+
+```bash
+pip install -U napari-labconstrictor labconstrictor-tools
+```
+
+Then restart napari. This updates the plugin and LabConstrictor-Tools together. `pip show napari-labconstrictor` tells which version you have.
 
 ## Open it
 
@@ -91,12 +102,13 @@ You should get a labels layer, outlines, points, a table, and the message "Found
 
 ## If something does not work
 
+- **pip says "No matching distribution found for napari-labconstrictor".** The environment's Python is older than 3.11. Check with `python --version`, and create a new environment with Python 3.11 or newer (step 1 of Install).
 - **The app list says "(none registered)".** No LabConstrictor app is installed yet, or the app does not offer its tools in napari. Install an app, then press **Rescan apps**.
 - **A run fails.** The line under the Run button says what failed; **Details…** shows the full report.
 - **The run is refused because the image has no pixel size.** The image does not say how big a pixel is (or only says napari's default `pixel`). Type the pixel size in micrometres in the field, then press **Run** again.
 - **A 2D tool refuses your image ("must be a 2D image (YX)").** The image is a stack (Z, time or several channels). Give the tool a single 2D image instead, for example one plane saved as its own file.
 - **The results were not drawn and the message says the layer "is no longer open".** You closed or replaced the image while the tool ran. The results are in the folder the message names.
-- **A warning says the plugin is too old for an app.** Install the newest plugin version (see Install). If the app requires the newer version, Run stays refused until you do.
+- **A warning says the plugin is too old for an app.** Update the plugin ([Update](#update)). If the app requires the newer version, Run stays refused until you do.
 - **You want to know which apps are found, and why one is skipped.** Run `labconstrictor-tools doctor` in a terminal, in napari's environment.
 - **You want to report a bug.** `labconstrictor-tools support-bundle` makes a zip file with the log; attach it to an [issue](https://github.com/CellMigrationLab/LabConstrictor-napari/issues). The log itself is `~/.labconstrictor/logs/labconstrictor.log`.
 

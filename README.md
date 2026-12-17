@@ -10,7 +10,7 @@ It runs on Linux, Windows and macOS.
 
 ## Install
 
-In the Python environment you start napari from, install napari, LabConstrictor-Tools and this plugin with one `pip install` line, then install at least one LabConstrictor app. The [napari guide](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari/) has the command for the current release, and shows how to open the panel, check that it works and fix common problems.
+The plugin is on [PyPI](https://pypi.org/project/napari-labconstrictor/) as `napari-labconstrictor`. Install it in the Python environment you start napari from, or from napari's plugin manager, then install at least one LabConstrictor app. The [napari guide](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari/) has the command, and shows how to open the panel, check that it works and fix common problems.
 
 ## Apps that work in napari
 
