@@ -10,7 +10,7 @@ The install command and the current versions are in the [napari guide](https://c
 
 - **Python 3.11 or newer** and a **Qt6 backend** (`napari[pyqt6]` or `napari[pyside6]`). The plugin installs no Qt backend of its own: it uses `qtpy` and runs on the one napari has. PyQt5 is not tested.
 - **labconstrictor-tools 0.3.0a1 or newer** in napari's environment. The plugin refuses to load with an older one. Host requirements (below) are checked only with 0.3.0a2 or newer.
-- **Release tags, not `main`.** The plugin is not on PyPI; it is installed from a release's source archive, which needs no `git`.
+- **Releases from PyPI, not `main`.** Users install `napari-labconstrictor` from PyPI, which brings a `labconstrictor-tools` that meets the minimum in `pyproject.toml`. The tests and CI use Tools from its `main` branch instead ([Tests](#tests)).
 
 ## Which apps are listed
 
@@ -160,7 +160,7 @@ CI runs every test script with PySide6 and PyQt6 on Linux (under a virtual displ
 
 ### Releasing
 
-The package version names the release, so `pip show napari-labconstrictor` tells which one is installed. Between releases, `version` in `pyproject.toml` is the next release's version with `.dev0` (for example `0.2.0b1.dev0`). To release, set it to the tag's version (`v0.2.0-beta.1` is `0.2.0b1`), merge, then tag. `python scripts/check_version.py <tag>` compares the two; the `version` workflow runs it on every pushed tag. After a release, update the versions in the [napari guide](user-guide.md).
+The package version names the release, so `pip show napari-labconstrictor` tells which one is installed. Between releases, `version` in `pyproject.toml` is the next release's version with `.dev0` (for example `0.2.0b1.dev0`). To release, set it to the tag's version (`v0.2.0-beta.1` is `0.2.0b1`), merge, then tag. `python scripts/check_version.py <tag>` compares the two; the `version` workflow runs it on every pushed tag. After a release, update the current version in the [napari guide](user-guide.md).
 
 When the release is published, the workflow `publish-pypi` (`.github/workflows/publish-pypi.yml`) uploads it to [PyPI](https://pypi.org/project/napari-labconstrictor/), where napari's plugin manager and the napari hub find plugins (the classifier `Framework :: napari` in `pyproject.toml`). Before uploading it:
 
@@ -177,7 +177,9 @@ One-time setup, with the maintainer's own PyPI account:
 
 1. On pypi.org, open **Your account > Publishing** and add a pending publisher for GitHub: PyPI project name `napari-labconstrictor`, owner `CellMigrationLab`, repository `LabConstrictor-napari`, workflow name `publish-pypi.yml`, environment name `pypi`. The first upload creates the project.
 2. For test uploads, do the same on test.pypi.org with environment name `testpypi`.
-3. In the repository's **Settings > Environments**, create `pypi` and `testpypi`. A required reviewer on `pypi` makes each upload wait for a maintainer's approval.
+3. In the repository's **Settings > Environments**, create `pypi` and `testpypi`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the tag rule `v*` (a release runs on its tag) and the branch rule `main` (a manual run). A required reviewer on `pypi` makes each upload wait for a maintainer's approval; leave **Prevent self-review** off while there is only one reviewer, or nobody can approve their own release.
+
+Done in December 2026; the first upload was `0.1.0a5`.
 
 Renaming the workflow file or an environment needs the same change in the publisher on PyPI.
 

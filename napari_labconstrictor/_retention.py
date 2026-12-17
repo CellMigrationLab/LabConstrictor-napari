@@ -100,8 +100,15 @@ def tools_problem(
     lacks += " and lacks the feature %s" % HOSTS_FEATURE if no_feature else ""
     return (
         "napari-labconstrictor needs labconstrictor-tools %s or newer (the installed one is %s%s): update Tools to %s or newer "
-        "(version %s), e.g. pip install -U git+https://github.com/CellMigrationLab/LabConstrictor-Tools"
-        % (TOOLS_MINIMUM, version or "of unknown version", lacks, TOOLS_MINIMUM_TAG, TOOLS_MINIMUM)
+        '(version %s), e.g. pip install -U "labconstrictor-tools>=%s"'
+        % (
+            TOOLS_MINIMUM,
+            version or "of unknown version",
+            lacks,
+            TOOLS_MINIMUM_TAG,
+            TOOLS_MINIMUM,
+            TOOLS_MINIMUM,
+        )
     )
 
 
