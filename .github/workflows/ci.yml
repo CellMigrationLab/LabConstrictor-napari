@@ -15,6 +15,9 @@ concurrency:
 # Qt backends (issue #41): Linux tests PyQt6 and PySide6, one isolated environment each (never both bindings in one process; napari's
 # own extras carry its exclusions: Qt 6.11.0 and 6.11.1 at napari 0.9.2). Windows and macOS test PySide6 and PyQt6 as well, plus the
 # no Qt5 jobs (napari deprecated PyQt5 in 0.8.0). Python 3.11 is the tested baseline (napari 0.8+ needs 3.11+).
+permissions:
+  contents: read
+
 jobs:
   test-linux:
     needs: lint   # a lint failure costs one runner instead of the GUI jobs

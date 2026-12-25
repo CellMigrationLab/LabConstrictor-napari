@@ -4,6 +4,9 @@ name: version
 on:
   push:
     tags: ["v*"]
+permissions:
+  contents: read
+
 jobs:
   tag-matches-package:
     runs-on: ubuntu-latest
