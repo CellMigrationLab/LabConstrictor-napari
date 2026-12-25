@@ -1,8 +1,10 @@
-# AGENTS.md
+# Instructions for coding agents
 
 LabConstrictor-napari is the public napari plugin that runs the tools of installed LabConstrictor apps, each in the app's own Python. What it does: [README](README.md). Which module does what: [technical reference](docs/REFERENCE.md#working-on-the-code).
 
-## The contract shared with the other plugins
+## Where each fact lives
+
+### The contract shared with the other plugins
 
 The plugins for napari, Fiji and QuPath follow the same rules. They live in LabConstrictor-Tools, not here:
 
@@ -14,7 +16,15 @@ A shared rule, limit, message or unit **changes in Tools first**, then in each p
 
 The oldest Tools version the plugin accepts is written in `pyproject.toml`, `napari_labconstrictor/_retention.py` and the reference: change them together, after that version is on PyPI.
 
-## Rules that protect the science
+### Documentation
+
+Each topic has one owner page, listed under [Sources of truth](https://github.com/CellMigrationLab/LabConstrictor-Site/blob/main/AGENTS.md#sources-of-truth) in LabConstrictor-Site. Link to it; do not copy its steps or versions.
+
+- [`docs/user-guide.md`](docs/user-guide.md) is the [napari guide](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari/): how to install and use it, and the only place for the current version. It also names the Tools version that is installed with the plugin.
+- [`docs/REFERENCE.md`](docs/REFERENCE.md) is the [technical reference](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari-reference/): behaviour, building, testing, releasing.
+- The website publishes both from `main`; their first heading is the menu title. Follow its [writing rules](https://github.com/CellMigrationLab/LabConstrictor-Site/blob/main/DESIGN.md).
+
+## What must never happen
 
 A run can succeed and still be wrong. What cannot be done exactly is refused, with one sentence that says why.
 
@@ -25,14 +35,15 @@ A run can succeed and still be wrong. What cannot be done exactly is refused, wi
 - **Images.** Never flatten a stack, or pick a plane for a 2D tool, silently: refuse it. [Details](docs/REFERENCE.md#image-inputs)
 - **The person's files.** Delete nothing under `<LC_HOME>/results` or `<LC_HOME>/runs`; only `labconstrictor-tools prune` may. [Details](docs/REFERENCE.md#what-is-written-to-disk) ([rule](https://github.com/CellMigrationLab/LabConstrictor-Tools/blob/main/docs/SPEC_WRONG_SCIENCE.md#3-retention-under-lc_home))
 - **Fallbacks.** When something cannot be read, say so in the status line and [write it to the log](docs/REFERENCE.md#reproduce-a-run-and-diagnose-failures).
+- **Checks.** Do not loosen a check or a test to make it pass.
 
-## Documentation
+## Releases
 
-Each topic has one owner page, listed under [Sources of truth](https://github.com/CellMigrationLab/LabConstrictor-Site/blob/main/AGENTS.md#sources-of-truth) in LabConstrictor-Site. Link to it; do not copy its steps or versions.
+Only a maintainer publishes a release. Follow [Releasing](docs/REFERENCE.md#releasing).
 
-- [`docs/user-guide.md`](docs/user-guide.md) is the [napari guide](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari/): how to install and use it, and the only place for the current version. It also names the Tools version that is installed with the plugin.
-- [`docs/REFERENCE.md`](docs/REFERENCE.md) is the [technical reference](https://cellmigrationlab.github.io/LabConstrictor-Site/guides/napari-reference/): behaviour, building, testing, releasing.
-- The website publishes both from `main`; their first heading is the menu title. Follow its [writing rules](https://github.com/CellMigrationLab/LabConstrictor-Site/blob/main/DESIGN.md).
+- Before the tag, set `version` in `pyproject.toml` to match it (`v0.2.0-beta.1` is `0.2.0b1`). Check with `python scripts/check_version.py <tag>`.
+- **Every published release goes to PyPI**, and PyPI never accepts the same version twice: correct it with a new one. If the plugin needs a newer Tools, release Tools first.
+- After the release, update the plugin and Tools versions in `docs/user-guide.md`.
 
 ## Before you say it is done
 
@@ -50,15 +61,7 @@ Then the tests your change touches ([set-up](docs/REFERENCE.md#tests)): `cd test
 - Every `tests/test_*.py` is a script of its own: run it with `python`, not `pytest`. The tests use a private registry, not your installed apps.
 - Install one Qt binding per environment, PyQt6 or PySide6, never both.
 - GitHub runs every script with both bindings on Linux, Windows and macOS.
-- Do not loosen a check or a test to make it pass. Say what you ran, and what you could not.
-
-## Releases
-
-Only a maintainer publishes a release. Follow [Releasing](docs/REFERENCE.md#releasing).
-
-- Before the tag, set `version` in `pyproject.toml` to match it (`v0.2.0-beta.1` is `0.2.0b1`). Check with `python scripts/check_version.py <tag>`.
-- **Every published release goes to PyPI**, and PyPI never accepts the same version twice: correct it with a new one. If the plugin needs a newer Tools, release Tools first.
-- After the release, update the plugin and Tools versions in `docs/user-guide.md`.
+- Say what you ran, and what you could not.
 
 ## Independent review
 
