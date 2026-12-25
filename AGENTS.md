@@ -12,6 +12,12 @@ Each topic of the LabConstrictor ecosystem has exactly one owner page, and every
 - Write in the Site's style ([DESIGN.md](https://github.com/CellMigrationLab/LabConstrictor-Site/blob/main/DESIGN.md)): sentence case, plain words, link text that says where it goes.
 - A developer procedure (running the tests, releasing) may keep the commands it needs, but not the user install command.
 
+## Before you say it is done
+
+- `black --check .`, `ruff check .`, `python scripts/check_annotations.py` and `mypy`.
+- The scripts `tests/test_*.py`, each on its own: see [Tests](docs/REFERENCE.md#tests).
+- Do not loosen a check or a test to make it pass. Say what you ran, and what you could not.
+
 ## Independent review
 
 Before a change to code, checks, Actions, schemas, licences or what becomes public is merged, an agent
